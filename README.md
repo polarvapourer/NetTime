@@ -1,23 +1,38 @@
 # NetTime
 
-Current version: **1.3.0**. Public releases follow [the 1.x.0 numbering policy](docs/RELEASING.md).
+Give one device on your home Wi-Fi a daily internet allowance, enforced through your router.
 
-Per-device internet allowances for a home network, with a local Windows, macOS or Linux controller and a browser-based schedule planner.
+[![Checks](https://github.com/polarvapourer/NetTime/actions/workflows/checks.yml/badge.svg)](https://github.com/polarvapourer/NetTime/actions/workflows/checks.yml)
+[![Release](https://img.shields.io/github/v/release/polarvapourer/NetTime)](https://github.com/polarvapourer/NetTime/releases/latest)
 
-## What it does
+<!-- Demo GIF: record the planner (set an allowance, save, open Preview), save it as docs/demo.gif, then delete this comment's first and last lines.
+![Setting a daily allowance in the NetTime planner and previewing the result](docs/demo.gif)
+-->
 
-- Set a different allowance for each day of the week.
-- Set weekday school hours that allow access without using the allowance, and recurring away periods that pause allowance counting.
-- Add scheduled exceptions, such as an online class, that do not consume the allowance.
-- Grant extra time for the current day or pause leisure access.
-- Apply a deny-list rule to one selected device through a compatible router.
-- Keep credentials and usage records on the controller, with access through an SSH tunnel.
+NetTime has two parts. The planner is a browser app for designing a schedule, and you can try it without a router. The controller is a Python service that runs on an always-on computer and applies the schedule to a compatible router.
 
-There are two independent interfaces. The **web planner** runs entirely in the browser, stores settings in localStorage and previews policy decisions. It does not contact a router or measure real usage. The **controller dashboard** belongs to the Python service and controls the router. Export a schedule from the planner and import it into the controller dashboard to transfer it.
+## Key features
 
-## Try the planner
+- A different allowance for each day of the week
+- School hours that don't use up the allowance, and away periods that pause counting
+- One-off exceptions, extra time for today, and a pause switch
+- Controller support for Windows, Linux and macOS (Intel and Apple Silicon), with no Raspberry Pi needed
+- Every router change is read back, and an unclear result pauses automation
+- Credentials and usage records stay on the controller, whose dashboard listens only on `127.0.0.1`
 
-Requires Node.js 22.12 or newer and npm. No account, API key, router or Raspberry Pi is needed.
+## Tech stack
+
+| Part | Built with |
+| --- | --- |
+| Planner | TypeScript, React, TanStack Router, Tailwind CSS, Vite |
+| Controller | Python 3.7+, standard library only |
+| Tests | Vitest and unittest, run by GitHub Actions on Windows, Linux and both macOS architectures |
+
+## Setup
+
+### Try the planner
+
+You need Node.js 22.12 or newer.
 
 ```bash
 git clone https://github.com/polarvapourer/NetTime.git
@@ -26,82 +41,62 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Visit **Schedule**, choose an allowance for every day and save. Open **Preview** to try an exhausted allowance, a scheduled exception or a paused schedule. All values are examples you enter yourself.
+Open the local URL that Vite prints. Set an allowance for every day under Schedule, save, then open Preview to see what happens when it runs out.
+
+### Run the controller
+
+You need Python 3.7 or newer and a compatible router. The built-in adapter has been tested on one model, the Linksys/Community Fibre M60CF-EU. Other routers need [their own adapter](controller/ROUTERS.md).
+
+```bash
+cd controller
+python3 -m nettime setup --router YOUR_ROUTER_ADDRESS
+python3 -m nettime doctor
+python3 -m nettime serve
+```
+
+On Windows, use `py -3` in place of `python3`. The dashboard opens at `http://127.0.0.1:8787`. Read the [setup guide](docs/SETUP.md) before you turn blocking on. It covers background startup, remote access over SSH and testing on your own device.
+
+To move a schedule across, export it from the planner and import it into the controller dashboard.
+
+### Run the tests
 
 ```bash
 npm test
 npm run typecheck
-npm run build
-npm run preview
-```
-
-The production planner is a static site in `dist/`. A host must serve `index.html` for application routes such as `/schedule` and `/preview`.
-
-## Install the controller
-
-Follow the [cross-platform setup guide](docs/SETUP.md). It separates the management/build computer from the always-on controller, with Windows, Linux, Apple Silicon macOS and Intel macOS instructions for both. The controller may be a separate secondary device; a Raspberry Pi is optional.
-
-The controller requires Python 3.7+ and uses only the standard library. Use a currently supported OS and Python for a new installation. The built-in adapter was tested with a Linksys/Community Fibre M60CF-EU router; other firmware and router models require separate validation.
-
-Build a portable controller package with:
-
-```bash
-npm run package:controller
-```
-
-The generated `public/downloads/nettime-controller-1.3.0.zip` contains the controller, its tests and setup instructions. It contains no saved configuration. The public package uses generic examples; it is separate from existing private installations.
-
-The package contains Python source, not architecture-specific binaries. You can build it on one OS and run it on another with a native Python installation. Do not transfer `node_modules` across OS/CPU boundaries. See [router compatibility and adding a driver](controller/ROUTERS.md): there is no universal blocking API, and other brands need an implemented and validated adapter.
-
-## How it works
-
-```mermaid
-flowchart TD
-  A[Owner browser] -->|SSH tunnel| B[Controller loopback dashboard]
-  B --> C[Policy and allowance accounting]
-  C -->|Router adapter| D[Compatible router]
-  D -->|Selected deny-list entry| E[Selected device]
-```
-
-The Python engine polls the router's device list, evaluates the schedule and reads back any rule change. The TypeScript planner has a matching pure policy implementation. Both use Europe/London calendar time, including BST/GMT transitions.
-
-**Allowance means connected-and-allowed time.** An idle device can consume its allowance. This is not screen time, app usage measurement or per-site filtering. Usage resets at London midnight; gaps while the controller is stopped or the router is unreachable are not back-filled.
-
-## Engineering decisions
-
-- **Loopback dashboard:** the controller listens on `127.0.0.1`; SSH provides remote access without exposing a new LAN or internet service.
-- **Certificate pinning:** router credentials are sent only after the TLS certificate matches the saved pin. Initial setup still requires the owner to verify the router they are trusting.
-- **Scoped changes:** the adapter requires Deny mode and preserves unrelated entries. It refuses infrastructure devices as targets.
-- **Uncertain writes:** changes are read back. An unclear result pauses automation instead of repeating a write blindly.
-- **External changes:** another administrator's change pauses automation. Switching automation off removes only a block the controller owns.
-- **Separate policy code:** date boundaries, exceptions, bonus expiry and validation can be tested without a live router.
-
-See [architecture and limitations](docs/ARCHITECTURE.md) and [privacy and local data](SECURITY.md).
-
-## Verification
-
-```bash
 cd controller
 python3 -m unittest discover -s tests
 ```
 
-The automated suite uses synthetic router responses and clocks. It covers allowance boundaries, midnight and DST, exception precedence, device selection, authentication, certificate checks, external edits, uncertain writes and service packaging.
+## How it works
 
-The original controller's block and restore path was also checked manually on one compatible home router with a test device. That does not establish compatibility with every firmware or client. The sanitised public distribution is validated with automated tests; users must perform the documented local device test before relying on enforcement.
+```mermaid
+flowchart LR
+  A[Owner's browser] -->|SSH tunnel| B[Controller dashboard]
+  B --> C[Schedule and allowance rules]
+  C -->|Router adapter| D[Compatible router]
+  D -->|Deny list| E[Selected device]
+```
 
-## Scope
+The controller polls the router's device list, works out whether the device still has time, then adds or removes one deny-list entry. It leaves unrelated entries alone and refuses to block infrastructure devices. If someone else changes the rule, automation pauses.
 
-This is a portfolio project and an experimental home-network tool. It depends on the controller device remaining powered and connected, a stable client Wi-Fi address and the router's local API. A changed MAC address, another network or mobile data can bypass the rule. It does not provide a Wi-Fi extender or a universal parental-control service.
+Router credentials are sent only after the TLS certificate matches the one pinned during setup. The [architecture notes](docs/ARCHITECTURE.md) and [security notes](SECURITY.md) have the details.
 
-## Repository layout
+## Limits
 
-| Path | Purpose |
-| --- | --- |
-| `src/lib/nettime/` | Typed policy, validation and browser persistence |
-| `src/routes/` | Planner, schedule editor and policy preview |
-| `controller/nettime/` | Scheduler, JNAP adapter, local HTTP service and storage |
-| `controller/tests/` | Router, security, policy and installation regression tests |
-| `scripts/build_controller_zip.py` | Reproducible controller package builder |
-| `docs/` | Setup, architecture and example screenshots |
+- The allowance counts time connected and allowed, so an idle device still uses it. NetTime does not measure screen time or filter individual sites.
+- Mobile data, another network or a changed MAC address gets around the rule.
+- The controller must stay on and connected. Time while it is off, or while the router is unreachable, is not counted afterwards. A block already in place can stay in place while it is off.
+- Schedules use Europe/London time, and usage resets at midnight.
+- Blocking and restoring access was checked by hand on one router with one test device. Test it on your own device before you rely on it.
 
-School/away setup and precedence: [Schedules](docs/SCHEDULES.md).
+## Roadmap
+
+- [ ] Host the planner online so it can be tried without installing anything
+- [ ] Add and test an adapter for a second router brand
+- [ ] Support time zones other than Europe/London
+
+Released changes are in the [changelog](CHANGELOG.md).
+
+## More documentation
+
+[Setup](docs/SETUP.md) · [Schedules and precedence](docs/SCHEDULES.md) · [Architecture](docs/ARCHITECTURE.md) · [Router adapters](controller/ROUTERS.md) · [Security and local data](SECURITY.md) · [Release numbering](docs/RELEASING.md)
