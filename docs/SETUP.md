@@ -11,7 +11,7 @@ The controller does not need to carry the target device's traffic. Wi-Fi or Ethe
 
 | Task | Install on the device doing that task |
 | --- | --- |
-| Edit/build the browser planner | Git, Node.js 22.12+ and npm |
+| Edit/build the browser planner | Git, Node.js 22.22.2+, 24.15+ or 26+, and npm |
 | Build a portable controller ZIP | Python 3; Node/npm optional |
 | Run the controller | Python 3, a compatible router adapter, local private storage |
 | Manage a separate controller | An SSH client; the controller must have a separately configured SSH server |

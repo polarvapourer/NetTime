@@ -5,9 +5,7 @@ Give one device on your home Wi-Fi a daily internet allowance, enforced through 
 [![Checks](https://github.com/polarvapourer/NetTime/actions/workflows/checks.yml/badge.svg)](https://github.com/polarvapourer/NetTime/actions/workflows/checks.yml)
 [![Release](https://img.shields.io/github/v/release/polarvapourer/NetTime)](https://github.com/polarvapourer/NetTime/releases/latest)
 
-<!-- Demo GIF: record the planner (set an allowance, save, open Preview), save it as docs/demo.gif, then delete this comment's first and last lines.
 ![Setting a daily allowance in the NetTime planner and previewing the result](docs/demo.gif)
--->
 
 NetTime has two parts. The planner is a browser app for designing a schedule, and you can try it without a router. The controller is a Python service that runs on an always-on computer and applies the schedule to a compatible router.
 
@@ -32,7 +30,7 @@ NetTime has two parts. The planner is a browser app for designing a schedule, an
 
 ### Try the planner
 
-You need Node.js 22.12 or newer.
+You need Node.js 22.22.2+, 24.15+ or 26+.
 
 ```bash
 git clone https://github.com/polarvapourer/NetTime.git
@@ -100,3 +98,7 @@ Released changes are in the [changelog](CHANGELOG.md).
 ## More documentation
 
 [Setup](docs/SETUP.md) · [Schedules and precedence](docs/SCHEDULES.md) · [Architecture](docs/ARCHITECTURE.md) · [Router adapters](controller/ROUTERS.md) · [Security and local data](SECURITY.md) · [Release numbering](docs/RELEASING.md)
+
+## License
+
+[MIT](LICENSE)
